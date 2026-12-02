@@ -1,0 +1,14 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+
+# Release secrets / output
+keystore.properties
+play-service-account.json
+*.jks
+app/release/
+__pycache__/
+.kotlin/

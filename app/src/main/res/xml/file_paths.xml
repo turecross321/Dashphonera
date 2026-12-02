@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <external-files-path name="clips" path="clips/" />
+    <files-path name="clips_internal" path="clips/" />
+    <cache-path name="exports" path="exports/" />
+</paths>
