@@ -1,0 +1,6 @@
+First public version.
+• Phone dash cam: road camera, optional cabin camera and microphone, recorded into a rolling buffer (5 min by default, adjustable). Only what you save is kept.
+• Save from the app, the notification or Android Auto.
+• Android Auto: start, save, stop and see your clips.
+• Clip player with both cameras in sync, speedometer, route minimap, trim and export.
+• No accounts, ads or internet access.

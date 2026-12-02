@@ -16,12 +16,12 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- map tiles (OpenStreetMap) for the route view of saved clips -->
-    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".DashphoneraApp"
         android:label="Dashphonera"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <meta-data
@@ -36,7 +36,7 @@
             android:name=".car.DashCarAppService"
             android:exported="true"
             android:label="Dashphonera"
-            android:icon="@drawable/ic_launcher">
+            android:icon="@mipmap/ic_launcher">
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
                 <category android:name="androidx.car.app.category.IOT" />

@@ -3,6 +3,7 @@ package ture.dashphonera.record
 import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
+import android.media.AudioTimestamp
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
@@ -48,8 +49,9 @@ class AudioEncoder {
 
     private fun loop() {
         val info = MediaCodec.BufferInfo()
-        var anchorUs = -1L
-        var samples = 0L
+        val stamp = AudioTimestamp()
+        var framesRead = 0L        // frames handed to us so far = position of the next frame we read
+        var anchorUs = -1L         // fallback only: for phones that can't give capture timestamps
         var lastPts = -1L
         try {
             while (running) {
@@ -59,17 +61,17 @@ class AudioEncoder {
                     buf.clear()
                     val n = record.read(buf, minOf(buf.capacity(), 4096))
                     if (n > 0) {
-                        val readUs = n / 2 * 1_000_000L / RATE
-                        val actual = System.nanoTime() / 1000 - readUs
-                        var expected = anchorUs + samples * 1_000_000L / RATE
-                        // follow the sample count (smooth), but re-anchor if it drifts from the clock
-                        if (anchorUs < 0 || abs(actual - expected) > 100_000) {
-                            anchorUs = actual; samples = 0; expected = actual
-                        }
-                        var pts = expected
-                        if (pts <= lastPts) pts = lastPts + 1
+                        // When was the first sample of this chunk captured? Android knows: a capture timestamp
+                        // maps a frame position to System.nanoTime (the clock the video uses too). Working it out
+                        // from when *we* read it would be late by however long it waited in the buffer.
+                        val pts = if (record.getTimestamp(stamp, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS) {
+                            (stamp.nanoTime + (framesRead - stamp.framePosition) * 1_000_000_000L / RATE) / 1000
+                        } else {
+                            if (anchorUs < 0) anchorUs = System.nanoTime() / 1000 - (n / 2) * 1_000_000L / RATE
+                            anchorUs + framesRead * 1_000_000L / RATE
+                        }.let { if (it <= lastPts) lastPts + 1 else it }
                         lastPts = pts
-                        samples += n / 2
+                        framesRead += n / 2
                         codec.queueInputBuffer(inIdx, 0, n, pts, 0)
                     } else {
                         codec.queueInputBuffer(inIdx, 0, 0, maxOf(lastPts, 0), 0)

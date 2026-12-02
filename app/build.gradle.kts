@@ -23,8 +23,8 @@ android {
         applicationId = "ture.dashphonera"
         minSdk = 30          // concurrent (front + rear) camera API
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 4
+        versionName = "1.0"
     }
 
     signingConfigs {
@@ -37,6 +37,8 @@ android {
     }
 
     buildTypes {
+        // installs next to the Play version (own package name), so test builds never need an uninstall
+        debug { applicationIdSuffix = ".debug" }
         release {
             if (signingValue("storeFile") != null) signingConfig = signingConfigs.getByName("release")
         }

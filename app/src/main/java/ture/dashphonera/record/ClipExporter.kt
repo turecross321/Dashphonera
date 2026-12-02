@@ -77,10 +77,6 @@ object ClipExporter {
         val route = SpeedLog.forClip(clip).mapNotNull { s -> s.lat?.let { la -> s.lon?.let { lo -> la to lo } } }
         val minimap = options.minimap && route.size >= 2 && clip.startMs.isNotEmpty()
         if (single && !speedo && !minimap && !options.trimmed) return main
-        if (minimap) {
-            // make sure every map tile is here before rendering (follow mode moves along the whole route)
-            withContext(Dispatchers.IO) { Minimap.tilesForExport(route, options.minimapFollow).forEach { (z, x, y) -> MapTiles.fetch(z, x, y) } }
-        }
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }   // only ever keep the latest export around
         val name = when {

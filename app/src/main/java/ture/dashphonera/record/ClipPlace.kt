@@ -8,11 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.resume
@@ -20,7 +16,7 @@ import kotlin.coroutines.resume
 /**
  * Where a clip was recorded, as a town name ("Stockholm", or "Stockholm → Uppsala" when it starts and ends in
  * different places). Looked up once from the clip's first and last GPS fix and saved next to the clip (place.txt).
- * Uses the phone's own geocoder; if the phone has none (or it fails), OpenStreetMap's Nominatim.
+ * Uses the phone's own geocoder (Android's system service); the app itself never goes online.
  */
 object ClipPlace {
     private const val FILE = "place.txt"
@@ -42,8 +38,7 @@ object ClipPlace {
         return name
     }
 
-    private suspend fun town(context: Context, lat: Double, lon: Double): String? =
-        fromGeocoder(context, lat, lon) ?: withContext(Dispatchers.IO) { fromNominatim(lat, lon) }
+    private suspend fun town(context: Context, lat: Double, lon: Double): String? = fromGeocoder(context, lat, lon)
 
     private fun Address.town(): String? = locality ?: subLocality ?: subAdminArea ?: adminArea
 
@@ -64,17 +59,4 @@ object ClipPlace {
             } else withContext(Dispatchers.IO) { geocoder.getFromLocation(lat, lon, 1)?.firstOrNull()?.town() }
         }.getOrNull()
     }
-
-    private fun fromNominatim(lat: Double, lon: Double): String? = runCatching {
-        val lang = URLEncoder.encode(Locale.getDefault().toLanguageTag(), "UTF-8")
-        val url = URL("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&lat=$lat&lon=$lon&accept-language=$lang")
-        val conn = url.openConnection() as HttpURLConnection
-        conn.setRequestProperty("User-Agent", "Dashphonera/0.1 (Android dash cam app; personal use)")
-        conn.connectTimeout = 8000; conn.readTimeout = 8000
-        try {
-            if (conn.responseCode != 200) return@runCatching null
-            val a = JSONObject(conn.inputStream.bufferedReader().readText()).optJSONObject("address") ?: return@runCatching null
-            listOf("city", "town", "village", "municipality", "county").firstNotNullOfOrNull { k -> a.optString(k).takeIf { it.isNotBlank() } }
-        } finally { conn.disconnect() }
-    }.getOrNull()
 }

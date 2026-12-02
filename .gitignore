@@ -12,3 +12,6 @@ play-service-account.json
 app/release/
 __pycache__/
 .kotlin/
+
+# Local scratch repo for the GitHub Pages privacy policy (published from its own repo)
+store/policy_site/

@@ -11,6 +11,8 @@ import ture.dashphonera.record.ClipStore
 class DashphoneraApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        // map tiles from older versions aren't used any more
+        Thread { java.io.File(cacheDir, "maptiles").deleteRecursively() }.start()
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CH_RECORDING, "Recording", NotificationManager.IMPORTANCE_LOW)
@@ -21,7 +23,6 @@ class DashphoneraApp : Application() {
                 .apply { description = "Recording started, clip saved (also shown in Android Auto)" }
         )
         ClipStore.refresh(this)
-        ture.dashphonera.record.MapTiles.init(this)
     }
 
     companion object {

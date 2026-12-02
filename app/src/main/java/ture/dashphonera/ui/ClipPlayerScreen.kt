@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import ture.dashphonera.record.AudioPeaks
 import ture.dashphonera.record.ClipLayout
-import ture.dashphonera.record.MapTiles
 import ture.dashphonera.record.Minimap
 import androidx.compose.runtime.mutableIntStateOf
 import ture.dashphonera.record.SpeedLog
@@ -208,12 +207,14 @@ fun ClipPlayerScreen(clip: Clip, onClose: () -> Unit) {
     LaunchedEffect(player) { while (true) { player.tick(); delay(200) } }
 
     val both = clip.files.size > 1
-    var layout by rememberSaveable(clip.id) { mutableStateOf(if (both) ClipExporter.Layout.PIP else ClipExporter.Layout.SINGLE) }
-    var split by rememberSaveable(clip.id) { mutableStateOf(ClipExporter.SplitArrangement.STACKED) }
-    var splitAspect by rememberSaveable(clip.id) { mutableStateOf(ClipExporter.SplitAspect.ORIGINAL) }
-    var big by rememberSaveable(clip.id) { mutableStateOf(player.master) }
-    var corner by rememberSaveable(clip.id) { mutableStateOf(ClipExporter.Corner.TOP_RIGHT) }
-    var speedoCorner by rememberSaveable(clip.id) { mutableStateOf(ClipExporter.Corner.BOTTOM_LEFT) }
+    // the layout carries over from the last clip you watched (PlayerLook); trimming is per clip
+    val look = remember { PlayerLook(context) }
+    var layout by rememberSaveable(clip.id) { mutableStateOf(if (both) look.layout else ClipExporter.Layout.SINGLE) }
+    var split by rememberSaveable(clip.id) { mutableStateOf(look.split) }
+    var splitAspect by rememberSaveable(clip.id) { mutableStateOf(look.splitAspect) }
+    var big by rememberSaveable(clip.id) { mutableStateOf(look.big.takeIf { it in clip.files } ?: player.master) }
+    var corner by rememberSaveable(clip.id) { mutableStateOf(look.faceCorner) }
+    var speedoCorner by rememberSaveable(clip.id) { mutableStateOf(look.speedoCorner) }
     var showExport by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     fun swap() { if (both) big = clip.files.keys.first { it != big } }
@@ -223,23 +224,23 @@ fun ClipPlayerScreen(clip: Clip, onClose: () -> Unit) {
     val t0 = clip.startMs[player.master]
     val hasSpeed = track.isNotEmpty() && t0 != null
     val hasRoute = hasSpeed && track.count { it.lat != null } >= 2
-    var speedo by rememberSaveable(clip.id) { mutableStateOf(hasSpeed) }
+    var speedo by rememberSaveable(clip.id) { mutableStateOf(hasSpeed && look.speedo) }
     // minimap: on by default when the clip has a route; tap it to switch follow / whole route
-    var minimap by rememberSaveable(clip.id) { mutableStateOf(hasRoute) }
-    var minimapCorner by rememberSaveable(clip.id) { mutableStateOf(ClipExporter.Corner.BOTTOM_RIGHT) }
-    var minimapFollow by rememberSaveable(clip.id) { mutableStateOf(true) }
+    var minimap by rememberSaveable(clip.id) { mutableStateOf(hasRoute && look.minimap) }
+    var minimapCorner by rememberSaveable(clip.id) { mutableStateOf(look.minimapCorner) }
+    var minimapFollow by rememberSaveable(clip.id) { mutableStateOf(look.minimapFollow) }
     // pinch to resize: relative to the normal size
-    var faceScale by rememberSaveable(clip.id) { mutableStateOf(1f) }
-    var speedoScale by rememberSaveable(clip.id) { mutableStateOf(1f) }
-    var minimapScale by rememberSaveable(clip.id) { mutableStateOf(1f) }
+    var faceScale by rememberSaveable(clip.id) { mutableStateOf(look.faceScale) }
+    var speedoScale by rememberSaveable(clip.id) { mutableStateOf(look.speedoScale) }
+    var minimapScale by rememberSaveable(clip.id) { mutableStateOf(look.minimapScale) }
     fun resized(v: Float, by: Float) = (v * by).coerceIn(0.5f, 2.2f)
     // tap a face cam / speedometer / minimap to select it: resize handle + actions
     var selected by remember { mutableStateOf<Int?>(null) }
     fun scaleOf(i: Int) = when (i) { 0 -> faceScale; 1 -> speedoScale; else -> minimapScale }
     fun setScale(i: Int, v: Float) { val c = v.coerceIn(0.5f, 2.2f); when (i) { 0 -> faceScale = c; 1 -> speedoScale = c; else -> minimapScale = c } }
-    // The back gesture doesn't leave the editor (too easy to trigger while dragging near the edge): it only
-    // deselects. "‹ Back" at the top leaves.
-    BackHandler { selected = null }
+    // Back deselects a selected item first; otherwise it leaves the clip (the timeline and the floating items
+    // keep the edge swipe for themselves, so dragging near the edge doesn't trigger it).
+    BackHandler(enabled = selected != null) { selected = null }
     val route = remember(track) { track.mapNotNull { s -> s.lat?.let { la -> s.lon?.let { lo -> la to lo } } } }
 
     // the part to export (player time, ms); null = from the start / to the end
@@ -265,6 +266,15 @@ fun ClipPlayerScreen(clip: Clip, onClose: () -> Unit) {
         minimap && hasRoute, minimapCorner, minimapFollow, faceScale, speedoScale, minimapScale,
     )
     val density = LocalDensity.current
+    LaunchedEffect(layout, split, splitAspect, big, corner, speedoCorner, minimapCorner, minimapFollow, faceScale, speedoScale, minimapScale, speedo, minimap) {
+        if (both) { look.layout = layout; look.big = big }
+        look.split = split; look.splitAspect = splitAspect
+        look.faceCorner = corner; look.speedoCorner = speedoCorner; look.minimapCorner = minimapCorner
+        look.minimapFollow = minimapFollow
+        look.faceScale = faceScale; look.speedoScale = speedoScale; look.minimapScale = minimapScale
+        if (hasSpeed) look.speedo = speedo
+        if (hasRoute) look.minimap = minimap
+    }
 
     // timeline material: thumbnails of the big camera, the sound's waveform
     val bigFile = clip.files[big] ?: clip.files.values.first()
@@ -279,8 +289,8 @@ fun ClipPlayerScreen(clip: Clip, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().background(Color(0xFF0B0D11)).windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onClose) { Text("‹ Back") }
-            Text(clip.title, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { confirmDelete = true }) { Text("🗑", fontSize = 18.sp) }
+            Text(clip.title, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, modifier = Modifier.weight(1f))
+            TextButton(onClick = { confirmDelete = true }) { Text("Delete") }
         }
 
         // ---- the picture, laid out exactly like the export ----
@@ -342,16 +352,6 @@ fun ClipPlayerScreen(clip: Clip, onClose: () -> Unit) {
                 val size = ch * b.h
                 val drag = remember { mutableStateOf(Offset.Zero) }
                 val at = SpeedLog.positionAt(track, t0!! + player.positionMs)
-                // fetch map tiles that aren't here yet, then redraw
-                var tilesLoaded by remember { mutableIntStateOf(0) }
-                val needed = Minimap.tilesNeeded(route, at, minimapFollow)
-                LaunchedEffect(needed) {
-                    val missing = needed.filter { (z, tx, ty) -> MapTiles.cached(z, tx, ty) == null }
-                    if (missing.isNotEmpty()) {
-                        withContext(Dispatchers.IO) { missing.forEach { (z, tx, ty) -> MapTiles.fetch(z, tx, ty) } }
-                        tilesLoaded++
-                    }
-                }
                 floating[2] = FloatBox(x, y, size, size, minimapCorner, drag)
                 Canvas(
                     Modifier.offset(x, y)
@@ -365,7 +365,6 @@ fun ClipPlayerScreen(clip: Clip, onClose: () -> Unit) {
                         }
                         .clickable { selected = 2 },
                 ) {
-                    @Suppress("UNUSED_EXPRESSION") tilesLoaded
                     drawIntoCanvas { Minimap.draw(it.nativeCanvas, this.size.minDimension, route, at, minimapFollow) }
                 }
             }
@@ -493,6 +492,43 @@ fun ClipPlayerScreen(clip: Clip, onClose: () -> Unit) {
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
         )
     }
+}
+
+/** The player's layout choices, remembered from one clip to the next. */
+private class PlayerLook(context: android.content.Context) {
+    private val p = context.getSharedPreferences("player_look", android.content.Context.MODE_PRIVATE)
+    private inline fun <reified T : Enum<T>> enumOf(key: String, default: T): T =
+        runCatching { java.lang.Enum.valueOf(T::class.java, p.getString(key, null)!!) }.getOrDefault(default)
+    private fun put(key: String, v: Any) = p.edit().apply {
+        when (v) { is Boolean -> putBoolean(key, v); is Float -> putFloat(key, v); else -> putString(key, v.toString()) }
+    }.apply()
+
+    var layout: ClipExporter.Layout
+        get() = enumOf("layout", ClipExporter.Layout.PIP); set(v) = put("layout", v.name)
+    var split: ClipExporter.SplitArrangement
+        get() = enumOf("split", ClipExporter.SplitArrangement.STACKED); set(v) = put("split", v.name)
+    var splitAspect: ClipExporter.SplitAspect
+        get() = enumOf("split_aspect", ClipExporter.SplitAspect.ORIGINAL); set(v) = put("split_aspect", v.name)
+    var big: Cam
+        get() = enumOf("big", Cam.ROAD); set(v) = put("big", v.name)
+    var faceCorner: ClipExporter.Corner
+        get() = enumOf("face_corner", ClipExporter.Corner.TOP_RIGHT); set(v) = put("face_corner", v.name)
+    var speedoCorner: ClipExporter.Corner
+        get() = enumOf("speedo_corner", ClipExporter.Corner.BOTTOM_LEFT); set(v) = put("speedo_corner", v.name)
+    var minimapCorner: ClipExporter.Corner
+        get() = enumOf("minimap_corner", ClipExporter.Corner.BOTTOM_RIGHT); set(v) = put("minimap_corner", v.name)
+    var minimapFollow: Boolean
+        get() = p.getBoolean("minimap_follow", true); set(v) = put("minimap_follow", v)
+    var speedo: Boolean
+        get() = p.getBoolean("speedo", true); set(v) = put("speedo", v)
+    var minimap: Boolean
+        get() = p.getBoolean("minimap", true); set(v) = put("minimap", v)
+    var faceScale: Float
+        get() = p.getFloat("face_scale", 1f); set(v) = put("face_scale", v)
+    var speedoScale: Float
+        get() = p.getFloat("speedo_scale", 1f); set(v) = put("speedo_scale", v)
+    var minimapScale: Float
+        get() = p.getFloat("minimap_scale", 1f); set(v) = put("minimap_scale", v)
 }
 
 /** Where a floating item (face cam, speedometer, minimap) is, and the corner it's anchored to. */

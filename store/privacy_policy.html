@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashphonera privacy policy</title>
+<style>
+  :root { color-scheme: light dark; --bg: #ffffff; --fg: #1d1d1f; --muted: #5f6368; --rule: #e3e3e3; --link: #0b57d0; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121212; --fg: #e8e8e8; --muted: #a0a0a0; --rule: #2c2c2c; --link: #8ab4f8; }
+  }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 42rem; margin: 0 auto; padding: 2rem 1rem 3rem; }
+  h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 .25rem; }
+  h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+  p, li { margin: .4rem 0; }
+  ul { padding-left: 1.25rem; }
+  .muted { color: var(--muted); font-size: .9rem; }
+  a { color: var(--link); overflow-wrap: anywhere; }
+  code { font-size: .9em; }
+</style>
+</head>
+<body>
+<main>
+<h1>Dashphonera privacy policy</h1>
+<p class="muted">Last updated: 2 December 2026</p>
+
+<p>This policy covers the Android app Dashphonera (package <code>ture.dashphonera</code>). It explains what the app
+records, where that data goes, and how to delete it.</p>
+
+<h2>Summary</h2>
+<ul>
+  <li>Dashphonera has no accounts, no ads, no analytics and no servers.</li>
+  <li>The app does not have Android's internet permission, so it cannot send anything over the internet itself.</li>
+  <li>Video, sound, speed and position are recorded and stored on your phone only.</li>
+  <li>Data leaves your phone only when you export or share a clip yourself, and when Android's built-in geocoder looks
+    up a place name (see "Place names" below).</li>
+</ul>
+
+<h2>What the app records</h2>
+<p>While you are recording, Dashphonera records:</p>
+<ul>
+  <li><strong>Video</strong> from the rear (road) camera, and from the front (cabin) camera if you turn it on. The cabin
+    camera can show the driver and passengers.</li>
+  <li><strong>Sound</strong> from the microphone, if you turn it on. This can include conversations in the car.</li>
+  <li><strong>GPS speed and position</strong>, about once per second, used for the speedometer, the route drawn in the
+    minimap and the auto-stop rule.</li>
+</ul>
+<p>Recording goes into a rolling buffer on your phone: older footage is overwritten continuously and only the parts
+you save are kept. Location is used only while recording, by a foreground service with an ongoing notification. The
+app does not ask for background location access.</p>
+<p>The app also stores its settings and, if you choose one, which Bluetooth device is your car. Bluetooth is used only
+to recognise when your car connects, so the app can suggest starting the dash cam.</p>
+
+<h2>Where the data is stored</h2>
+<p>Saved clips, with their speed and position data, are stored in the app's own storage on your phone. They are
+deleted if you uninstall the app. If you export a clip to the gallery, the video file is stored in your phone's Movies
+folder and is managed like any other video on your phone.</p>
+<p>Dashphonera does not upload clips or any other data anywhere. The developer receives no data from the app.</p>
+
+<h2>Place names</h2>
+<p>The clip list shows where a clip was recorded (for example "Stockholm → Uppsala"). To get this name, the app passes
+the first and last GPS position of the clip to Android's built-in Geocoder service. This service is part of the
+phone's system, not of Dashphonera. On most phones it is provided by Google Play services, which sends the coordinates
+to Google to look up the name. Google's handling of that request is covered by
+<a href="https://policies.google.com/privacy">Google's privacy policy</a>. If the phone has no geocoder, no place name
+is shown. The place name is then saved with the clip on your phone.</p>
+
+<h2>Sharing</h2>
+<p>Dashphonera shares nothing on its own. When you export or share a clip, you choose where it goes (for example a
+messaging app or cloud storage), and that app's own privacy policy applies from then on. An exported video can include
+the cabin camera, sound, the speedometer and the drawn route, depending on the layout you choose.</p>
+
+<h2>Android Auto</h2>
+<p>On the car screen the app shows its recording status, save buttons and the list of saved clips. No video is shown
+in the car. The app uses Android Auto's connection status to know when you have left the car, so it can stop
+recording.</p>
+
+<h2>Deleting your data</h2>
+<ul>
+  <li>Delete individual clips in the app's Clips screen.</li>
+  <li>Clear the app's storage in Android's settings, or uninstall the app, to delete all clips and settings.</li>
+  <li>Videos you exported to the gallery or shared must be deleted where they are stored.</li>
+</ul>
+<p>Since the developer holds no data about you, there is nothing to request or delete on the developer's side.</p>
+
+<h2>Recording other people</h2>
+<p>Video and sound recordings can capture other people, inside and outside the car. Rules on recording, and on using
+or publishing recordings, differ between countries. You are responsible for how you use the app and your
+recordings.</p>
+
+<h2>Children</h2>
+<p>Dashphonera is meant for adult drivers and is not directed at children.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, the new version will be published at this address with a new date.</p>
+
+<h2>Contact</h2>
+<p>Questions about this policy: ture.publishing@gmail.com</p>
+</main>
+</body>
+</html>

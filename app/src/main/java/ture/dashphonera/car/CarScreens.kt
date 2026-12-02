@@ -9,6 +9,8 @@ import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarIcon
 import androidx.car.app.model.ItemList
+import androidx.car.app.model.GridItem
+import androidx.car.app.model.GridTemplate
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Pane
 import androidx.car.app.model.PaneTemplate
@@ -72,45 +74,16 @@ class StatusScreen(carContext: CarContext) : Screen(carContext) {
 
     @Suppress("DEPRECATION")
     private fun statusTemplate(): Template {
-        val default = Settings(carContext).defaultSaveMinutes
         val max = Settings(carContext).bufferMinutes
-        val saving = DashState.saving.value
         val pane = Pane.Builder()
         val strip = ActionStrip.Builder()
             // Android Auto allows only one titled action here: Clips is an icon, Stop (when shown) has the title
             .addAction(Action.Builder().setIcon(carContext.icon(R.drawable.ic_list)).setOnClickListener { screenManager.push(ClipsScreen(carContext)) }.build())
-        if (DashState.mode.value == Mode.RECORDING) {
-            val since = DateFormat.getTimeInstance(DateFormat.SHORT).format(DashState.recordingSince.value)
-            val cams = DashState.activeCams.value.joinToString(" + ") { it.label }
-            pane.addRow(Row.Builder().setTitle("Buffering since $since")
-                .addText("$cams · nothing is kept until you Save (up to $max min back)")
-                .setImage(carContext.icon(R.drawable.ic_record)).build())
-            val stopping = when {
-                DashState.autoStopInMs.value != null -> "Android Auto was gone: stopping soon unless you drive on"
-                DashState.autoStopArmed.value -> "By itself after Android Auto disconnects"
-                else -> "Started on the phone: runs until you press Stop"
-            }
-            pane.addRow(Row.Builder().setTitle("Stops").addText(stopping).build())
-            if (saving) {
-                pane.addAction(carContext.action("Cancel saving", R.drawable.ic_stop, primary = true) { ClipSaver.cancel() })
-            } else {
-                // one tap for the length used last time, one for the whole buffer
-                pane.addAction(carContext.action("Save $default min", R.drawable.ic_save, primary = true) {
-                    ClipSaver.start(carContext, default)
-                })
-                if (default < max) {
-                    pane.addAction(carContext.action("Save $max min", R.drawable.ic_save) { ClipSaver.start(carContext, max) })
-                }
-            }
-            strip.addAction(Action.Builder().setTitle("Stop").setOnClickListener {
-                runCatching { DashcamService.send(carContext, DashcamService.ACTION_STOP) }
-            }.build())
-        } else {
-            pane.addRow(Row.Builder().setTitle("Not recording").addText("Start buffers the last $max minutes, ready to save")
-                .setImage(carContext.icon(R.drawable.ic_stop)).build())
-            pane.addRow(Row.Builder().setTitle("Saved clips").addText("${ClipStore.clips.value.size} on the phone").build())
-            pane.addAction(carContext.action("Start", R.drawable.ic_record, primary = true) { start() })
-        }
+        if (DashState.mode.value == Mode.RECORDING) return recordingGrid(strip)
+        pane.addRow(Row.Builder().setTitle("Not recording").addText("Start buffers the last $max minutes, ready to save")
+            .setImage(carContext.icon(R.drawable.ic_stop)).build())
+        pane.addRow(Row.Builder().setTitle("Saved clips").addText("${ClipStore.clips.value.size} on the phone").build())
+        pane.addAction(carContext.action("Start", R.drawable.ic_record, primary = true) { start() })
         return PaneTemplate.Builder(pane.build())
             .setTitle("Dashphonera")
             .setHeaderAction(Action.APP_ICON)
@@ -123,6 +96,48 @@ class StatusScreen(carContext: CarContext) : Screen(carContext) {
  * Builds a template, and if Android Auto's rules reject it (an IllegalArgumentException from the builders), shows
  * a plain message instead of letting the whole app crash on the car screen.
  */
+/**
+ * While recording: a grid with one big tile per save length (the same lengths as the phone app, the one used last
+ * marked), or a Cancel tile while a clip is being saved. Clips and Stop sit in the corner.
+ */
+private fun Screen.recordingGrid(strip: ActionStrip.Builder): Template {
+    val settings = Settings(carContext)
+    val last = settings.defaultSaveMinutes
+    val items = ItemList.Builder()
+    if (DashState.saving.value) {
+        items.addItem(
+            GridItem.Builder().setTitle("Saving…").setText("Tap to cancel")
+                .setImage(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_stop)).build(), GridItem.IMAGE_TYPE_ICON)
+                .setOnClickListener { ClipSaver.cancel() }.build()
+        )
+    } else {
+        for (m in settings.saveChoices) {
+            items.addItem(
+                GridItem.Builder().setTitle("Save $m min")
+                    .apply { if (m == last) setText("Last used") else if (m == settings.bufferMinutes) setText("Whole buffer") }
+                    .setImage(CarIcon.Builder(IconCompat.createWithResource(carContext, R.drawable.ic_save)).build(), GridItem.IMAGE_TYPE_ICON)
+                    .setOnClickListener { ClipSaver.start(carContext, m) }.build()
+            )
+        }
+    }
+    strip.addAction(Action.Builder().setTitle("Stop").setOnClickListener {
+        runCatching { DashcamService.send(carContext, DashcamService.ACTION_STOP) }
+    }.build())
+    val since = DateFormat.getTimeInstance(DateFormat.SHORT).format(DashState.recordingSince.value)
+    val stopping = when {
+        DashState.autoStopInMs.value != null -> " · stopping soon"
+        DashState.autoStopArmed.value -> ""
+        else -> " · runs until Stop"
+    }
+    @Suppress("DEPRECATION")
+    return GridTemplate.Builder()
+        .setTitle("Buffering since $since$stopping")
+        .setHeaderAction(Action.APP_ICON)
+        .setSingleList(items.build())
+        .setActionStrip(strip.build())
+        .build()
+}
+
 internal fun safeTemplate(carContext: CarContext, build: () -> Template): Template = try {
     build()
 } catch (e: IllegalArgumentException) {

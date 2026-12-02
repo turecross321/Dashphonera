@@ -7,6 +7,18 @@ recording. On Android Auto you get the recording status, a Save button and the l
 Dashphonera follows Android's and Android Auto's rules. It doesn't work around the background camera limits, show
 anything over other apps, or play video on the car screen.
 
+## Screenshots
+
+<p>
+  <img src="store/screenshots/1_live.png" width="19%" alt="Live view while recording">
+  <img src="store/screenshots/2_player_pip.png" width="19%" alt="Clip player with the face cam as picture-in-picture">
+  <img src="store/screenshots/3_player_split.png" width="19%" alt="Clip player with road and cabin split screen, speedometer and minimap">
+  <img src="store/screenshots/4_export.png" width="19%" alt="Export options">
+  <img src="store/screenshots/5_settings.png" width="19%" alt="Settings">
+</p>
+
+Live view, the player with the face cam as picture-in-picture, the split-screen layout with speedometer and minimap, export, and settings.
+
 ## How it works
 
 | Part | What it does |
@@ -54,8 +66,8 @@ on the phone before you drive off.
 - **What you see is what Export makes.** Layout buttons: one camera, face cam, split stacked, split side by side; plus swap cameras, speedometer and route map. For split screen, choose the frame: Original (both pictures whole) or 16:9, 9:16, 1:1, 4:5 (each picture cropped around its middle).
 - **Face cam** has rounded corners, a soft shadow and a thin light border, in the preview and in the exported video. Drag it (or the speedometer) to snap it to another corner; drop one on the other to swap them.
 - **Timeline** like a video editor: a video track (frames), a speed track and an audio track (waveform) under one playhead. Drag anywhere to scrub; drag the red handles with arrows to choose the part to export.
-- **Minimap:** GPS positions are recorded with the video. In the player a small dark minimap sits in a corner (drag it to another; it swaps with whatever is there). Tap it to switch between *follow* (street level, moving with the car; start and end are shown as arrows on the edge when they are off the map) and *whole route*. It is drawn into exports too. Map tiles: CARTO Dark Matter (OpenStreetMap data), credited inside the minimap, downloaded only for clips you view or export and cached on the phone.
-- **Place names:** the clip list shows where each clip was recorded ("Stockholm", or "Stockholm → Uppsala"), looked up once from the first and last GPS fix with the phone's geocoder (or OpenStreetMap Nominatim if the phone has none) and saved with the clip.
+- **Minimap:** GPS positions are recorded with the video. The minimap draws the shape of the road you drove from those positions (no map tiles, nothing downloaded): grey road, the part already driven in red, the car as a dot. Drag it to another corner; tap it to select (resize) and switch between *follow* (a few hundred metres around the car, moving with it; start and end shown as arrows on the edge) and *whole route*. It is drawn into exports too.
+- **Place names:** the clip list shows where each clip was recorded ("Stockholm", or "Stockholm → Uppsala"), looked up once from the first and last GPS fix with the phone's built-in geocoder and saved with the clip.
 
 ## Speed, lenses and settings
 
@@ -87,3 +99,7 @@ on the phone before you drive off.
 - `car/`: Android Auto screens (status, clips list).
 - `ui/`: phone app (Compose): Dash cam (with live view), Clips (player, share, gallery, delete), Settings.
 - Unit tests: `./gradlew testDebugUnitTest` (auto-stop rules, buffer and clip selection).
+
+## Icon and store assets
+
+The icon is a rear-view mirror with a red record dot: an adaptive icon (`res/mipmap-anydpi/ic_launcher.xml`, with background, foreground and monochrome layers for themed icons) plus a matching notification icon (`ic_notif`). `store/play_icon_512.png` is the 512x512 Play Store icon.

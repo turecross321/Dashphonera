@@ -171,9 +171,19 @@ object CameraSelection {
     fun timestampConverter(chars: CameraCharacteristics): (Long) -> Long {
         val realtime = chars.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) ==
             CameraMetadata.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
-        if (!realtime) return { it }
-        val offset = SystemClock.elapsedRealtimeNanos() - System.nanoTime()
-        return { it - offset }
+        val offset = if (realtime) SystemClock.elapsedRealtimeNanos() - System.nanoTime() else 0L
+        // Cameras that don't say which clock they use: check on the first frame. A frame can't be from the
+        // future or more than a second old, so if it looks like that, line it up with "now" (minus the usual
+        // ~30 ms from sensor to app) instead.
+        var fix: Long? = null
+        return { ts ->
+            val t = ts - offset
+            val f = fix ?: run {
+                val lag = System.nanoTime() - t
+                (if (lag in 0..1_000_000_000L) 0L else System.nanoTime() - 30_000_000L - t).also { fix = it }
+            }
+            t + f
+        }
     }
 }
 
