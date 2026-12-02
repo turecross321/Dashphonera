@@ -40,6 +40,12 @@ object ClipSaver {
         return DashphoneraApp.scope.launch { save(app, minutes) }.also { job = it }
     }
 
+    /** Saves everything recorded since [sinceMs] (a manual recording) as one clip. */
+    fun startManual(context: Context, sinceMs: Long): Job {
+        val app = context.applicationContext
+        return DashphoneraApp.scope.launch { save(app, Settings(app).defaultSaveMinutes, sinceMs) }.also { job = it }
+    }
+
     fun cancel() {
         cancelled = true
         job?.cancel()
@@ -47,13 +53,14 @@ object ClipSaver {
 
     private class Cancelled : Exception()
 
-    suspend fun save(context: Context, minutes: Int = Settings(context).defaultSaveMinutes): Clip? = mutex.withLock {
+    suspend fun save(context: Context, minutes: Int = Settings(context).defaultSaveMinutes, sinceMs: Long? = null): Clip? = mutex.withLock {
         withContext(Dispatchers.IO) {
             cancelled = false
             DashState.saving.value = true
+            DashState.savingManual.value = sinceMs != null
             DashState.saveProgress.value = 0f
             try {
-                saveNow(context.applicationContext, minutes.coerceIn(1, Settings(context).bufferMinutes))
+                saveNow(context.applicationContext, minutes.coerceIn(1, Settings(context).bufferMinutes), sinceMs)
             } catch (e: Cancelled) {
                 DashState.messages.tryEmit("Saving cancelled")
                 null
@@ -83,13 +90,17 @@ object ClipSaver {
 
     private fun checkCancelled() { if (cancelled) throw Cancelled() }
 
-    private fun saveNow(context: Context, minutes: Int): Clip? {
+    private fun saveNow(context: Context, minutes: Int, sinceMs: Long?): Clip? {
         // close the segments being written right now, so the clip runs up to this moment
         DashState.recorder?.finishCurrentSegments(5000)
         checkCancelled()
 
         val byCam = Cam.entries.associateWith { Segments.list(Storage.bufferDir(context, it)) }
-        val (cutoff, picked) = Segments.forClip(byCam, minutes * 60_000L) ?: run {
+        // a manual recording runs from when it was started up to the newest footage; otherwise the last N minutes
+        val lengthMs = if (sinceMs != null) {
+            ((byCam.values.flatten().maxOfOrNull { it.endMs } ?: sinceMs) - sinceMs).coerceAtLeast(1000)
+        } else minutes * 60_000L
+        val (cutoff, picked) = Segments.forClip(byCam, lengthMs) ?: run {
             DashState.messages.tryEmit("Nothing recorded yet")
             return null
         }
@@ -128,7 +139,7 @@ object ClipSaver {
                 start?.let { cam to it }
             }
             ClipStore.writeStarts(out, starts.toMap())
-            SpeedLog.saveForClip(context, out, cutoff - 3000, cutoff + minutes * 60_000L + 3000)
+            SpeedLog.saveForClip(context, out, cutoff - 3000, cutoff + lengthMs + 3000)
             done = true
         } finally {
             pending.deleteRecursively()
@@ -140,7 +151,9 @@ object ClipSaver {
             return null
         }
         ClipStore.refresh(context)
-        DashState.messages.tryEmit(if (minutes == 1) "Saved the last minute" else "Saved the last $minutes minutes")
+        DashState.messages.tryEmit(
+            if (sinceMs != null) "Saved the recording (${formatDuration(lengthMs)})"
+            else if (minutes == 1) "Saved the last minute" else "Saved the last $minutes minutes")
         return ClipStore.clips.value.firstOrNull { it.dir == out }
     }
 

@@ -14,7 +14,7 @@ Dashphonera: Phone Dash Cam
 Phone dash cam with road and cabin cameras, a rolling buffer and Android Auto
 ```
 
-## Full description (2768/4000)
+## Full description (2903/4000)
 
 Paste the text inside the block as-is (plain text, "•" bullets).
 
@@ -24,12 +24,13 @@ Dashphonera turns your phone into a dash cam. It records the road with the rear 
 HOW IT WORKS
 • Rolling buffer of the last 5 minutes by default (adjustable in Settings)
 • Save the last minutes from the app, from the recording notification, or from Android Auto
+• Or record by hand: press Start recording, then Stop recording, and everything in between is saved as one clip
 • Keeps recording with the screen off, with an ongoing notification (Save / Stop)
 • Road camera, optional cabin camera (on phones that support two cameras at once) and optional microphone
 • Resolution and frame rate per camera; frame rate is lowered automatically when the phone gets hot (can be turned off)
 
 ANDROID AUTO
-• Start recording, save the last N minutes (one button per length), stop, and see your saved clips
+• Start recording, save the last N minutes (one button per length), record a clip by hand, stop, and see your saved clips
 • Can suggest starting the dash cam when your car's Bluetooth connects
 • Stops by itself when Android Auto has been disconnected for about 10 minutes and the car isn't moving
 • Template screens only: no video is shown on the car screen; clips are watched on the phone

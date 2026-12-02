@@ -24,6 +24,10 @@ object DashState {
     val heatNotice = MutableStateFlow<String?>(null)
     val speedKmh = MutableStateFlow<Float?>(null)
     val saving = MutableStateFlow(false)
+    /** True while the clip being saved is a manual recording (not "the last N minutes"). */
+    val savingManual = MutableStateFlow(false)
+    /** When the user pressed "Start recording" (a manual clip that runs until they press Stop), else null. */
+    val manualSince = MutableStateFlow<Long?>(null)
     /** 0..1 while a clip is being saved, null otherwise. */
     val saveProgress = MutableStateFlow<Float?>(null)
     /** Something the user should know about the current recording (e.g. only one camera supported). */

@@ -77,6 +77,8 @@ fun LiveScreen() {
     val stopIn by DashState.autoStopInMs.collectAsStateWithLifecycle()
     val speed by DashState.speedKmh.collectAsStateWithLifecycle()
     val notice by DashState.notice.collectAsStateWithLifecycle()
+    val manualSince by DashState.manualSince.collectAsStateWithLifecycle()
+    val savingManual by DashState.savingManual.collectAsStateWithLifecycle()
     var lastMinutes by remember { mutableIntStateOf(Settings(context).defaultSaveMinutes) }
     val maxMinutes = remember { Settings(context).bufferMinutes }
     val saveChoices = remember { Settings(context).saveChoices }
@@ -103,11 +105,18 @@ fun LiveScreen() {
                     Box(Modifier.size(12.dp).clip(CircleShape).background(dot))
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        if (mode == Mode.RECORDING) "Buffering · ${formatDuration(now - since)}" else "Not recording",
+                        when {
+                            mode != Mode.RECORDING -> "Not recording"
+                            manualSince != null -> "Recording · ${formatDuration(now - manualSince!!)}"
+                            else -> "Buffering · ${formatDuration(now - since)}"
+                        },
                         fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
                     )
                 }
-                if (mode == Mode.RECORDING) {
+                if (mode == Mode.RECORDING && manualSince != null) {
+                    Text("Everything since you pressed Start recording is kept. Press Stop recording to save it as a clip.",
+                        fontSize = 14.sp)
+                } else if (mode == Mode.RECORDING) {
                     Text("Holds the last $maxMinutes minutes and deletes anything older. Nothing is kept until you press Save.",
                         fontSize = 14.sp)
                     val stopping = when {
@@ -157,7 +166,11 @@ fun LiveScreen() {
             // saving: how far along, and a way out
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Saving last ${minutesText(lastMinutes)}… ${((progress ?: 0f) * 100).toInt()}%", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        (if (savingManual) "Saving recording" else "Saving last ${minutesText(lastMinutes)}") +
+                            "… ${((progress ?: 0f) * 100).toInt()}%",
+                        fontWeight = FontWeight.SemiBold,
+                    )
                     LinearProgressIndicator(progress = { progress ?: 0f }, modifier = Modifier.fillMaxWidth())
                     OutlinedButton(onClick = { ClipSaver.cancel() }) { Text("Cancel") }
                 }
@@ -181,10 +194,24 @@ fun LiveScreen() {
         }
 
         if (mode == Mode.IDLE) {
+            Button(
+                onClick = { DashcamService.send(context, DashcamService.ACTION_MANUAL_START) },
+                modifier = Modifier.fillMaxWidth().height(64.dp),
+            ) { Text("Start recording", fontSize = 18.sp) }
             OutlinedButton(onClick = { DashcamService.send(context, DashcamService.ACTION_START) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Start buffering")
+                Text("Start buffering only")
             }
         } else {
+            if (manualSince != null) {
+                Button(
+                    onClick = { DashcamService.send(context, DashcamService.ACTION_MANUAL_STOP) },
+                    modifier = Modifier.fillMaxWidth().height(64.dp),
+                ) { Text("Stop recording and save", fontSize = 18.sp) }
+            } else {
+                OutlinedButton(onClick = { DashcamService.send(context, DashcamService.ACTION_MANUAL_START) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Start recording a clip")
+                }
+            }
             OutlinedButton(onClick = { DashcamService.send(context, DashcamService.ACTION_STOP) }, modifier = Modifier.fillMaxWidth()) {
                 Text("Stop")
             }

@@ -26,7 +26,10 @@ class CarBluetoothReceiver : BroadcastReceiver() {
         if (!settings.autoStart || DashState.mode.value != DashState.Mode.IDLE) return
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) return
         val device = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return
-        if (isCar(device, settings)) Notifications.carConnected(context)
+        if (isCar(device, settings)) {
+            Notifications.carConnected(context)      // on the phone right away
+            CarOfferWatcher.start(context)           // and again on the car screen once Android Auto is up
+        }
     }
 
     @SuppressLint("MissingPermission")   // checked in onReceive

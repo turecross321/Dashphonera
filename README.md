@@ -2,7 +2,8 @@
 
 A dash cam app for your phone. It records the road (rear camera) and the cabin (selfie camera) with sound into a
 rolling buffer (5 minutes by default, 1–30 in Settings). **Save** keeps the length you saved last time; shorter lengths are one more tap away. Saving shows progress and can be cancelled. When your car connects, Dashphonera offers to start
-recording. On Android Auto you get the recording status, a Save button and the list of saved clips.
+recording. On Android Auto you get the recording status, a Save button and the list of saved clips. You can also
+record a clip by hand: press **Start recording**, press **Stop recording** later, and everything in between is saved.
 
 Dashphonera follows Android's and Android Auto's rules. It doesn't work around the background camera limits, show
 anything over other apps, or play video on the car screen.
@@ -25,13 +26,14 @@ Live view, the player with the face cam as picture-in-picture, the split-screen 
 |---|---|
 | Rolling buffer | Each camera writes back-to-back 1-minute MP4 segments (cut on key frames, no gap between them). Segments older than the buffer (+2 min margin) are deleted, so storage stays at about 1.3 GB with both cameras. |
 | Save | One tap saves the length you used last; next to it are the other lengths up to the buffer length, also one tap. In Android Auto: *Save (last length)* and *Save (whole buffer)*, and *Cancel saving* while it runs. Saving closes the segments being written, hard-links the chosen minutes and joins them into one MP4 per camera, trimmed to the exact length (no re-encoding). Saving after the drive saves the end of the drive. |
+| Manual recording | **Start recording** (phone app, or *Record* / the *Start recording* tile in Android Auto) marks the moment and stops the buffer from deleting anything. **Stop recording** saves everything since the mark as one clip (no length limit other than storage), and the buffer goes back to rolling. Auto stop is paused meanwhile, and pressing the general **Stop** during a manual recording saves the clip instead of discarding it. The clip starts at the first key frame after you pressed the button. |
 | Cameras | Camera2 → OpenGL → H.264 (resolution and frame rate per camera in Settings; defaults road 1080p 30 fps, cabin 720p 15 fps; bitrate follows resolution × frame rate, ~10 Mbit/s for 1080p30). The camera size closest to the chosen resolution is used. Road 1440p and 4K need the cabin camera off, since Android only guarantees ~1080p per camera with both running. Video stabilization is off (a fixed mount doesn't need it, and it costs a lot of heat). When Android reports the phone is warm or hot, frame rates drop to about 3/4 (warm) or 1/2 (hot) of your setting and come back when it cools (can be turned off). Both cameras at once only works on phones that support concurrent cameras; other phones record the road only (the Settings tab tells you which). |
 | Sound | One microphone, written into both cameras' files. |
-| Starting | When the car's Bluetooth connects, a notification asks "Start the dash cam?" on the phone and in Android Auto. Tapping it on the phone opens Dashphonera and starts recording. Opening Dashphonera on the car screen also starts recording. You can always press Start in the app. |
+| Starting | When the car's Bluetooth connects, a notification asks "Start the dash cam?" on the phone and in Android Auto. Tapping it on the phone opens Dashphonera and starts recording. Android Auto doesn't show notifications posted before it is running, so the offer is posted again on the car screen once Android Auto has started (for up to 3 minutes after the Bluetooth connection, as long as Android keeps the app alive). Opening Dashphonera on the car screen also starts recording. You can always press Start in the app. |
 | Buffering vs. stopping | Recording is always the rolling buffer: nothing is kept until you press Save. The app and car screen say whether this recording stops by itself (it saw Android Auto) or runs until you press Stop (started on the phone without Android Auto). |
 | While recording | A foreground service with an ongoing notification (Save / Stop) keeps recording with the screen off. Android also shows its own camera and microphone indicators. A "Dash cam recording" alert shows on the phone and in Android Auto. |
-| Auto stop | Once Android Auto has been disconnected for 10 minutes **and** the car hasn't gone faster than 20 km/h in that time (GPS), recording stops. A short disconnect or driving on keeps it going. Recordings started without Android Auto are never auto-stopped. All three numbers are adjustable. |
-| Android Auto | IoT category, template screens only: status, Save, Start/Stop, saved clips list. Clips are watched on the phone. |
+| Auto stop | Once Android Auto has been disconnected for 10 minutes **and** the car hasn't gone faster than 20 km/h in that time (GPS), recording stops. A short disconnect or driving on keeps it going. Recordings started without Android Auto are never auto-stopped, and neither is a manual recording. All three numbers are adjustable. |
+| Android Auto | IoT category, template screens only: status, Save, Start/Stop, Start/Stop recording (manual clip), saved clips list. Clips are watched on the phone. |
 
 ## Why it doesn't start fully by itself
 
@@ -95,7 +97,7 @@ on the phone before you drive off.
 - `record/`: the pipeline (`CameraSource` → `CameraRenderer` → `VideoEncoder` → `SegmentWriter`), plus
   `AudioEncoder`, `DashRecorder` (which ties them together), `ClipSaver` and `ClipStore`.
 - `service/`: `DashcamService` (foreground service, Android Auto connection, GPS, auto stop), `AutoStopPolicy`,
-  `CarBluetoothReceiver` (the "start the dash cam?" offer) and `Notifications`.
+  `CarBluetoothReceiver` (the "start the dash cam?" offer), `CarOfferWatcher` (repeats the offer once Android Auto is up) and `Notifications`.
 - `car/`: Android Auto screens (status, clips list).
 - `ui/`: phone app (Compose): Dash cam (with live view), Clips (player, share, gallery, delete), Settings.
 - Unit tests: `./gradlew testDebugUnitTest` (auto-stop rules, buffer and clip selection).

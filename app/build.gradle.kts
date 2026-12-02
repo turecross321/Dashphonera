@@ -23,8 +23,8 @@ android {
         applicationId = "ture.dashphonera"
         minSdk = 30          // concurrent (front + rear) camera API
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.0"
+        versionCode = 5
+        versionName = "1.1"
     }
 
     signingConfigs {

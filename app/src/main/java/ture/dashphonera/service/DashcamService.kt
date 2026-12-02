@@ -77,8 +77,8 @@ class DashcamService : Service() {
                     // every ~5 min: drop speed samples older than the buffer
                     if (++ticks % 150 == 0L) SpeedLog.prune(applicationContext, TimeUnit.MINUTES.toMillis(settings.bufferMinutes + 5L))
                     val p = policy
-                    DashState.autoStopInMs.value = p?.remainingMs(now())
-                    if (p != null && p.shouldStop(now())) {
+                    DashState.autoStopInMs.value = if (DashState.manualSince.value != null) null else p?.remainingMs(now())
+                    if (p != null && DashState.manualSince.value == null && p.shouldStop(now())) {
                         Log.i(TAG, "auto stop: Android Auto gone and not moving")
                         shutdown(); return
                     }
@@ -106,10 +106,26 @@ class DashcamService : Service() {
                 DashState.recorder = null
                 recorder = null
                 runCatching { r.stop() }
-                if (intent.getBooleanExtra(EXTRA_CLEAR, false)) {
+                if (intent.getBooleanExtra(EXTRA_CLEAR, false) && DashState.manualSince.value == null) {
                     Cam.entries.forEach { cam -> Storage.bufferDir(applicationContext, cam).listFiles()?.forEach { it.delete() } }
                 }
                 startRecording(restart = true)
+                return START_NOT_STICKY
+            }
+            ACTION_MANUAL_START -> {
+                if (!goForeground()) return START_NOT_STICKY
+                begin()
+                if (DashState.mode.value != Mode.RECORDING) startRecording()
+                if (DashState.mode.value == Mode.RECORDING && DashState.manualSince.value == null) {
+                    DashState.manualSince.value = now()
+                    recorder?.holdBuffer = true
+                    DashState.messages.tryEmit("Recording started")
+                    updateNotification()
+                }
+            }
+            ACTION_MANUAL_STOP -> {
+                stopManual()
+                if (!inForeground) stopSelf()
                 return START_NOT_STICKY
             }
             ACTION_SAVE -> {
@@ -125,6 +141,15 @@ class DashcamService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    /** Ends a manual recording and saves it as a clip. The buffer goes back to rolling. */
+    private fun stopManual() {
+        val since = DashState.manualSince.value ?: return
+        DashState.manualSince.value = null
+        recorder?.holdBuffer = false
+        ClipSaver.startManual(applicationContext, since)
+        updateNotification()
     }
 
     /** startForeground with every type we're allowed. False (and a "tap to start" note) if Android refuses. */
@@ -171,6 +196,7 @@ class DashcamService : Service() {
     private fun startRecording(restart: Boolean = false) {
         if (recorder != null) return
         val r = DashRecorder(applicationContext, settings)
+        r.holdBuffer = DashState.manualSince.value != null   // a restart in the middle of a manual recording
         val started = try {
             r.start(
                 onProblem = { problem -> main.post { DashState.notice.value = problem } },
@@ -217,7 +243,8 @@ class DashcamService : Service() {
                     DashState.autoStopArmed.value -> "Stops by itself after Android Auto disconnects"
                     else -> "Runs until you press Stop"
                 }
-                "Buffering · $cams" to (DashState.heatNotice.value ?: stopping)
+                if (DashState.manualSince.value != null) "Recording · $cams" to (DashState.heatNotice.value ?: "Stop recording in the app to save it as a clip")
+                else "Buffering · $cams" to (DashState.heatNotice.value ?: stopping)
             }
             Mode.IDLE -> "Dashphonera" to "Saving…"
         }
@@ -238,12 +265,15 @@ class DashcamService : Service() {
 
     private fun shutdown() {
         main.removeCallbacks(tick)
+        val manualSince = DashState.manualSince.value   // a manual recording still running is saved, not thrown away
+        DashState.manualSince.value = null
         policy = null
         recorder?.let { r ->
             DashState.recorder = null
             recorder = null
             runCatching { r.stop() }
         }
+        if (manualSince != null) ClipSaver.startManual(applicationContext, manualSince)
         carConnection?.type?.removeObserver(carObserver)
         carConnection = null
         runCatching { getSystemService(LocationManager::class.java).removeUpdates(locationListener) }
@@ -273,6 +303,8 @@ class DashcamService : Service() {
         const val ACTION_START = "ture.dashphonera.START"
         const val ACTION_STOP = "ture.dashphonera.STOP"
         const val ACTION_SAVE = "ture.dashphonera.SAVE"
+        const val ACTION_MANUAL_START = "ture.dashphonera.MANUAL_START"
+        const val ACTION_MANUAL_STOP = "ture.dashphonera.MANUAL_STOP"
         const val EXTRA_MINUTES = "minutes"
         const val ACTION_RESTART = "ture.dashphonera.RESTART"
         const val EXTRA_CLEAR = "clear_buffer"
@@ -286,8 +318,8 @@ class DashcamService : Service() {
         fun send(c: Context, action: String) {
             val i = Intent(c, DashcamService::class.java).setAction(action)
             when (action) {
-                ACTION_STOP -> c.startService(i)
-                ACTION_START -> {
+                ACTION_STOP, ACTION_MANUAL_STOP -> c.startService(i)
+                ACTION_START, ACTION_MANUAL_START -> {
                     if (ContextCompat.checkSelfPermission(c, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                         DashState.messages.tryEmit("Camera permission is missing")
                         Notifications.tapToStart(c, "Camera permission is missing. Open Dashphonera to grant it.")

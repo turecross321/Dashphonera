@@ -39,6 +39,9 @@ class DashRecorder(private val context: Context, private val settings: Settings)
         }
     }
 
+    /** While true (a manual recording is running) nothing is deleted from the buffer, however old. */
+    @Volatile var holdBuffer = false
+
     private val pipelines = mutableListOf<Pipeline>()
     private var audio: AudioEncoder? = null
     private val powerManager = context.getSystemService(PowerManager::class.java)
@@ -72,7 +75,7 @@ class DashRecorder(private val context: Context, private val settings: Settings)
         audio = if (micOk) runCatching { AudioEncoder() }.onFailure { Log.w(TAG, "audio", it) }.getOrNull() else null
         if (settings.recordAudio && audio == null) notices += "Recording without sound (microphone not available)."
 
-        val keepMs = { TimeUnit.MINUTES.toMillis(settings.bufferMinutes + 2L) }
+        val keepMs = { if (holdBuffer) Long.MAX_VALUE / 4 else TimeUnit.MINUTES.toMillis(settings.bufferMinutes + 2L) }
         val both = choice.roadId != null && choice.cabinId != null
         fun limit(r: Resolution, cam: Cam): Resolution {
             val max = Resolution.MAX_WITH_BOTH_CAMERAS

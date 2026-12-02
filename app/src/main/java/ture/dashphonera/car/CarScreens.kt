@@ -53,6 +53,7 @@ class StatusScreen(carContext: CarContext) : Screen(carContext) {
                     m, c, s, armed, stop -> listOf(m, c, s, armed, stop == null)
             }.distinctUntilChanged().collect { invalidate() }
         }
+        lifecycleScope.launch { DashState.manualSince.collect { invalidate() } }
         lifecycleScope.launch {
             DashState.messages.collect { CarToast.makeText(carContext, it, CarToast.LENGTH_LONG).show() }
         }
@@ -61,8 +62,8 @@ class StatusScreen(carContext: CarContext) : Screen(carContext) {
         if (DashState.mode.value == Mode.IDLE) start()
     }
 
-    private fun start() {
-        val ok = runCatching { DashcamService.send(carContext, DashcamService.ACTION_START) }.isSuccess
+    private fun start(action: String = DashcamService.ACTION_START) {
+        val ok = runCatching { DashcamService.send(carContext, action) }.isSuccess
         if (!ok) {
             Notifications.tapToStart(carContext, "Android only lets the dash cam start while Dashphonera is open.")
             CarToast.makeText(carContext, "Couldn't start from the car screen. Start it on the phone before you drive.",
@@ -84,6 +85,7 @@ class StatusScreen(carContext: CarContext) : Screen(carContext) {
             .setImage(carContext.icon(R.drawable.ic_stop)).build())
         pane.addRow(Row.Builder().setTitle("Saved clips").addText("${ClipStore.clips.value.size} on the phone").build())
         pane.addAction(carContext.action("Start", R.drawable.ic_record, primary = true) { start() })
+        pane.addAction(carContext.action("Record", R.drawable.ic_record) { start(DashcamService.ACTION_MANUAL_START) })
         return PaneTemplate.Builder(pane.build())
             .setTitle("Dashphonera")
             .setHeaderAction(Action.APP_ICON)
@@ -120,6 +122,18 @@ private fun Screen.recordingGrid(strip: ActionStrip.Builder): Template {
             )
         }
     }
+    val manual = DashState.manualSince.value != null
+    items.addItem(
+        GridItem.Builder()
+            .setTitle(if (manual) "Stop recording" else "Start recording")
+            .setText(if (manual) "Saves a clip" else "Until you stop")
+            .setImage(CarIcon.Builder(IconCompat.createWithResource(carContext,
+                if (manual) R.drawable.ic_stop else R.drawable.ic_record)).build(), GridItem.IMAGE_TYPE_ICON)
+            .setOnClickListener {
+                runCatching { DashcamService.send(carContext,
+                    if (manual) DashcamService.ACTION_MANUAL_STOP else DashcamService.ACTION_MANUAL_START) }
+            }.build()
+    )
     strip.addAction(Action.Builder().setTitle("Stop").setOnClickListener {
         runCatching { DashcamService.send(carContext, DashcamService.ACTION_STOP) }
     }.build())
@@ -131,7 +145,7 @@ private fun Screen.recordingGrid(strip: ActionStrip.Builder): Template {
     }
     @Suppress("DEPRECATION")
     return GridTemplate.Builder()
-        .setTitle("Buffering since $since$stopping")
+        .setTitle(if (manual) "Recording since $since" else "Buffering since $since$stopping")
         .setHeaderAction(Action.APP_ICON)
         .setSingleList(items.build())
         .setActionStrip(strip.build())
